@@ -1,0 +1,15 @@
+import { ExperimentalNodeRpc } from "vibelang-runtime/experimental/platform-node"
+import worker from "./engine.vibe" with { type: "worker" }
+import { ComputeEngine, InvalidJob } from "./engine.vibe"
+
+export const pool = (size: number) =>
+  Layer.provide(Experimental.Rpc.workers(worker, { size }), ExperimentalNodeRpc.layer)
+
+export effect function inspectEngine() {
+  const engine = try ComputeEngine
+  const job = { seed: 1, steps: 10 }
+  const value = try engine.compute(job)
+  const rejected = engine.compute({ seed: 1, steps: 0 }) catch { when InvalidJob: -1 }
+  const progress = Array.from(try Stream.runCollect(engine.progress(job)))
+  return { value, rejected, progress }
+}

@@ -1,0 +1,4 @@
+node_modules/
+dist/
+*.d.vibe.ts
+*.aot*.ts

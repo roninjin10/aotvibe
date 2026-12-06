@@ -1,0 +1,22 @@
+{
+  "name": "aotvibe",
+  "version": "0.1.0",
+  "private": true,
+  "type": "module",
+  "bin": {"aotvibe":"bin/aotvibe.mjs"},
+  "scripts": {
+    "check":"node bin/aotvibe.mjs check",
+    "build":"node bin/aotvibe.mjs build",
+    "test":"node bin/aotvibe.mjs test",
+    "bench":"node bin/aotvibe.mjs bench",
+    "report":"node bin/aotvibe.mjs report"
+  },
+  "dependencies": {
+    "vibelang":"0.0.16",
+    "vibelang-runtime":"0.0.16",
+    "effect":"4.1.6",
+    "@effect/platform-node":"4.1.6",
+    "@effect/platform-bun":"4.1.6"
+  },
+  "devDependencies":{"@types/node":"26","typescript":"6"}
+}
