@@ -1,0 +1,2 @@
+interface Raw { id: number }
+schema service Broken { read(x: Raw): number!! }

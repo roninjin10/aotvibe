@@ -1,0 +1,2 @@
+const fn = effect (n: number) => n + 1
+await runPromise(fn(2))

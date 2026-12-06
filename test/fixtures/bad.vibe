@@ -1,0 +1,2 @@
+export const item = 1
+export default item

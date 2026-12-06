@@ -1,0 +1,2 @@
+import { Experimental } from "vibelang-runtime"
+console.log(Experimental)

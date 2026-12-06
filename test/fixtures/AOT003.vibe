@@ -1,0 +1,2 @@
+effect function hello() { try Console.log("hi") }
+await runPromise(hello())

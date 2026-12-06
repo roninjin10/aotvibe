@@ -1,0 +1,13 @@
+import { FetchHttpClient } from "effect/http"
+import { RpcClient, RpcSerialization, RpcServer } from "effect/rpc"
+import Live, { ComputeEngine } from "./engine.vibe"
+
+export const server = Experimental.Rpc.serve(ComputeEngine)
+  |> Layer.provide(%, Live)
+  |> Layer.provide(%, RpcServer.layerProtocolHttp({ path: "/rpc" }))
+  |> Layer.provide(%, RpcSerialization.layerNdjson)
+
+export const remote = (url: string) => Experimental.Rpc.client(ComputeEngine)
+  |> Layer.provide(%, RpcClient.layerProtocolHttp({ url }))
+  |> Layer.provide(%, RpcSerialization.layerNdjson)
+  |> Layer.provide(%, FetchHttpClient.layer)
