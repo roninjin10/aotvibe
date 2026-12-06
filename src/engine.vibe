@@ -1,10 +1,13 @@
+import { threadId } from "./thread.js"
 export schema Job { seed: number; steps: number }
 export schema error InvalidJob { steps: number }
 export schema service ComputeEngine {
+  thread(): number!!
   compute(job: Job): number!InvalidJob
   progress(job: Job): Stream<number>
 }
 export default Layer.succeed(ComputeEngine, {
+  thread: effect () => threadId,
   compute: effect (job) => {
     if (job.steps < 1) throw new InvalidJob({ steps: job.steps })
     let state = job.seed

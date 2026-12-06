@@ -1,0 +1,165 @@
+error Denied { token: number }
+error Missing { id: number }
+error Malformed { id: number }
+service Directory { lookup(id: number): number!Missing }
+const Live = Layer.succeed(Directory, {
+  lookup: (id: number) => id >= 1000 ? fail(new Missing({ id })) : succeed(id * 7 + 200)
+})
+
+effect function resolveRoute(token: number, id: number): number!(Denied | Missing | Malformed)!Directory {
+  if (token !== 7) throw new Denied({ token })
+  if (id < 0) throw new Malformed({ id })
+  const directory = try Directory
+  return try directory.lookup(id)
+}
+
+effect function route(token: number, id: number): number!!Directory {
+  return resolveRoute(token, id) catch (e) => match (e) {
+    when Denied: 401;
+    when Missing: 404;
+    when Malformed: 400;
+  }
+}
+
+// Resolve an inherited allowance, applying each ancestor's local cap.
+effect function allowance(depth: number, tenant: number): number {
+  if (depth === 0) return tenant + 100
+  const parent = try allowance(depth - 1, tenant)
+  const cap = 80 + (tenant & 15) + ((tenant ^ depth) & 127)
+  return parent < cap ? parent : cap
+}
+
+let releases = 0
+effect function transaction(id: number): number {
+  return try scoped(effect {
+    const connection = try acquireRelease(
+      sync(() => ({ handle: id, active: true })),
+      (r) => sync(() => { r.active = false; releases = (releases * 3 + r.handle) & 65535; })
+    )
+    const cursor = try acquireRelease(
+      sync(() => ({ handle: id + 1, active: true })),
+      (r) => sync(() => { r.active = false; releases = (releases * 3 + r.handle) & 65535; })
+    )
+    return connection.handle + cursor.handle
+  })
+}
+
+// Independent integer Monte Carlo shards. Count points in a quarter disk.
+effect function sample(seed: number, count: number): number {
+  let state = seed
+  let hits = 0
+  for (let i = 0; i < count; i++) {
+    state = (state * 48271) % 2147483647
+    const x = state & 32767
+    state = (state * 48271) % 2147483647
+    const y = state & 32767
+    if (x * x + y * y < 1073741824) hits++
+  }
+  return hits
+}
+
+effect function batch(seed: number): number {
+  const parts = try.all [
+    sample(seed, 500000), sample(seed + 1, 500000),
+    sample(seed + 2, 500000), sample(seed + 3, 500000)
+  ]
+  return parts[0] + parts[1] + parts[2] + parts[3]
+}
+
+effect function measure(): void!!Directory {
+  for (let i = 0; i < 1000; i++) {
+    try route(7, i & 511)
+  }
+  let sum0 = 0
+  let last0 = 0
+  const start0 = performance.now()
+  for (let i = 0; i < 500000; i++) {
+    last0 = try route(7, i & 511)
+    sum0 += last0
+  }
+  const elapsed0 = performance.now() - start0
+  console.log("ok", 500000, elapsed0, last0, sum0)
+
+  for (let i = 0; i < 1000; i++) {
+    try route(7, 1000 + (i & 511))
+  }
+  let sum1 = 0
+  let last1 = 0
+  const start1 = performance.now()
+  for (let i = 0; i < 100000; i++) {
+    last1 = try route(7, 1000 + (i & 511))
+    sum1 += last1
+  }
+  const elapsed1 = performance.now() - start1
+  console.log("missing", 100000, elapsed1, last1, sum1)
+
+  for (let i = 0; i < 1000; i++) {
+    try route(i & 3, i & 511)
+  }
+  let sum2 = 0
+  let last2 = 0
+  const start2 = performance.now()
+  for (let i = 0; i < 100000; i++) {
+    last2 = try route(i & 3, i & 511)
+    sum2 += last2
+  }
+  const elapsed2 = performance.now() - start2
+  console.log("denied", 100000, elapsed2, last2, sum2)
+
+  for (let i = 0; i < 1000; i++) {
+    try route(7, -1 - (i & 511))
+  }
+  let sum3 = 0
+  let last3 = 0
+  const start3 = performance.now()
+  for (let i = 0; i < 100000; i++) {
+    last3 = try route(7, -1 - (i & 511))
+    sum3 += last3
+  }
+  const elapsed3 = performance.now() - start3
+  console.log("invalid", 100000, elapsed3, last3, sum3)
+
+  for (let i = 0; i < 1000; i++) {
+    try allowance(64 + (i & 15), i & 255)
+  }
+  let sum4 = 0
+  let last4 = 0
+  const start4 = performance.now()
+  for (let i = 0; i < 30000; i++) {
+    last4 = try allowance(64 + (i & 15), i & 255)
+    sum4 += last4
+  }
+  const elapsed4 = performance.now() - start4
+  console.log("policy", 30000, elapsed4, last4, sum4)
+
+  for (let i = 0; i < 1000; i++) {
+    try transaction(i & 1023)
+  }
+  let sum5 = 0
+  let last5 = 0
+  const start5 = performance.now()
+  for (let i = 0; i < 150000; i++) {
+    last5 = try transaction(i & 1023)
+    sum5 += last5 + releases
+  }
+  const elapsed5 = performance.now() - start5
+  console.log("scope", 150000, elapsed5, last5, sum5)
+
+  for (let i = 0; i < 2; i++) {
+    try batch(i + 1)
+  }
+  let sum6 = 0
+  let last6 = 0
+  const start6 = performance.now()
+  for (let i = 0; i < 6; i++) {
+    last6 = try batch(i + 1)
+    sum6 += last6
+  }
+  const elapsed6 = performance.now() - start6
+  console.log("disk", 6, elapsed6, last6, sum6)
+}
+
+effect function main() {
+  provide Live { try measure() }
+}
+await runPromise(main())

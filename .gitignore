@@ -2,3 +2,6 @@ node_modules/
 dist/
 *.d.vibe.ts
 *.aot*.ts
+
+.vibelang-sidecar-*
+*.d.ts

@@ -1,0 +1,91 @@
+import assert from "node:assert/strict"
+import { execFileSync } from "node:child_process"
+import { mkdirSync, writeFileSync, readFileSync } from "node:fs"
+import { cpus, availableParallelism } from "node:os"
+
+const commands = {
+  plain: ["bun","run","bench/plain.ts"],
+  jit: ["bun","run","bench/effect.ts"],
+  compiled: ["dist/effect"],
+  bun: ["dist/aotvibe"],
+  native: ["dist/native"]
+}
+const counts = {"ok":500000,"missing":100000,"denied":100000,"invalid":100000,"policy":30000,"scope":150000,"disk":6}
+const names = Object.keys(commands)
+const execute = ([cmd,...args]) => execFileSync(cmd,args,{encoding:"utf8",timeout:120000}).trim()
+const median = xs => [...xs].sort((a,b)=>a-b)[Math.floor(xs.length/2)]
+const ratio = (a,b) => (a/b).toFixed(2)+"×"
+
+export function benchmark(runs, save) {
+  const cases = {}
+  for (let round = 0; round < runs; round++) {
+    for (let i = 0; i < names.length; i++) {
+      const name = names[(round+i)%names.length]
+      const lines = execute(commands[name]).split("\n")
+      assert.equal(lines.length,Object.keys(counts).length)
+      for (const [index,line] of lines.entries()) {
+        const fields = line.trim().split(/\s+/)
+        assert.equal(fields.length,5,line)
+        const [key,n,ms,last,sum] = fields
+        assert.equal(key,Object.keys(counts)[index])
+        assert.equal(+n,counts[key])
+        assert.ok(Number.isFinite(+ms) && +ms>0 && Number.isSafeInteger(+sum) && Number.isSafeInteger(+last),line)
+        const item = cases[key] ??= {n:+n,last:+last,sum:+sum,ns:{},median:{},speedup:{}}
+        assert.deepEqual([+last,+sum],[item.last,item.sum],name+" "+line)
+        ;(item.ns[name] ??= []).push(+ms*1e6/+n)
+      }
+      console.error("verified",round+1,name)
+    }
+  }
+  for (const item of Object.values(cases)) {
+    for (const name of names) item.median[name] = median(item.ns[name])
+    for (const target of ["bun","native"]) {
+      item.speedup[target] = Object.fromEntries(["plain","jit","compiled"].map(base =>
+        [base,item.median[base]/item.median[target]]))
+    }
+  }
+  const workers = {}
+  let checksum
+  for (const host of ["node","bun"]) {
+    workers[host] = JSON.parse(execute([host,"bench/workers.mjs",String(runs)]))
+    for (const row of workers[host]) {
+      checksum ??= row.checksum
+      assert.equal(row.checksum, checksum)
+      row.median = median(row.ms)
+      row.speedup = workers[host][0].median/row.median
+    }
+  }
+  const data = {
+    time:new Date().toISOString(), runs, cpu:cpus()[0].model, cores:availableParallelism(),
+    node:process.version,bun:execute(["bun","-v"]),cc:execute(["cc","--version"]).split("\n")[0],
+    versions:JSON.parse(readFileSync("package.json","utf8")).dependencies,
+    cases,workers
+  }
+  const md = report(data)
+  console.log(md)
+  if (save) {
+    mkdirSync("docs/evidence",{recursive:true})
+    writeFileSync("docs/evidence/benchmarks.json",JSON.stringify(data,null,2)+"\n")
+    writeFileSync("docs/evidence/benchmarks.md",md)
+  }
+}
+
+export function report(d) {
+  const lines = [
+    "# Benchmark results","",
+    d.time+" · "+d.cpu+" · "+d.cores+" available CPUs · Node "+d.node+" · Bun "+d.bun+" · "+d.cc,
+    "", "VibeLang "+d.versions.vibelang+" and Effect "+d.versions.effect+". Medians of "+d.runs+" runs in ns/op. Ratios divide Effect JIT by the target time. Lower times are better.",
+    "", "| Case | Plain TS | Effect JIT | Effect binary | AOT Bun | Native preview | Bun vs JIT | Native vs JIT | Checksum |",
+    "|---|---:|---:|---:|---:|---:|---:|---:|---:|"
+  ]
+  for (const [key,item] of Object.entries(d.cases)) {
+    const m = item.median
+    lines.push("| "+[key,...names.map(n=>m[n].toFixed(2)),ratio(m.jit,m.bun),ratio(m.jit,m.native),item.sum].join(" | ")+" |")
+  }
+  lines.push("","## VIP-57 worker pools","","Each batch advances 16 deterministic random sequences by two million steps each. Includes dispatch and collection. One untimed batch per layer precedes timing.",
+    "", "| Host | Workers | Median ms | Jobs/s | vs local |","|---|---:|---:|---:|---:|")
+  for (const [host,rows] of Object.entries(d.workers)) for (const row of rows)
+    lines.push("| "+[host,row.size||"local",row.median.toFixed(2),(16000/row.median).toFixed(1),ratio(rows[0].median,row.median)].join(" | ")+" |")
+  lines.push("","See [raw samples and ratios](benchmarks.json) and [methodology](../language.md).","")
+  return lines.join("\n")
+}
