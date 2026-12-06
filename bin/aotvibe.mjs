@@ -4,6 +4,8 @@ import { mkdirSync, readFileSync } from "node:fs"
 import { fileURLToPath } from "node:url"
 import { benchmark, report } from "../bench/run.mjs"
 
+import { resolve } from "node:path"
+const inputPath = resolve(process.argv[3] ?? ".")
 process.chdir(fileURLToPath(new URL("../", import.meta.url)))
 const run = (cmd, ...args) => execFileSync(cmd, args, {stdio:"inherit", timeout:120000})
 const vibe = "node_modules/.bin/vibe"
@@ -23,8 +25,12 @@ function build() {
   run("bun", "build", "--compile", "bench/effect.ts", "--outfile", "dist/effect")
 }
 
-const [command, arg] = process.argv.slice(2)
+const [command, arg, target] = process.argv.slice(2)
 switch (command) {
+  case "compute":
+    if (!arg) throw Error("Supply a .compute file")
+    await (await import("./compute.mjs")).compute(inputPath,target ?? "local")
+    break
   case "check": check(); break
   case "build": build(); break
   case "test":
@@ -45,6 +51,6 @@ switch (command) {
   case "report": console.log(report(JSON.parse(readFileSync("docs/evidence/benchmarks.json","utf8")))); break
   case "prompt": console.log(readFileSync("SKILL.md","utf8")); break
   default:
-    console.log("aotvibe check | build | test | bench [odd runs] | report | prompt")
+    console.log("aotvibe check | build | compute file [local|1|2|4|url] | test | bench [odd runs] | report | prompt")
     if (command && !["help","--help","-h"].includes(command)) process.exitCode = 1
 }

@@ -1,1 +1,2 @@
-console.log(Math.sqrt(9))
+effect function root(n: number): number { return Math.sqrt(n) }
+console.log(runSync(root(9)))

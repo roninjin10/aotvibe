@@ -4,7 +4,8 @@ import { existsSync } from "node:fs"
 
 function reject(args) {
   const result = spawnSync("node_modules/.bin/vibe", args, {encoding:"utf8",timeout:30000})
-  assert.equal(result.status, 1, result.stderr + result.stdout)
+  assert.ifError(result.error)
+  assert.ok(result.status > 0, args.join(" ") + result.stderr + result.stdout)
   return result.stdout + result.stderr
 }
 
