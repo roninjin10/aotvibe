@@ -5,7 +5,7 @@ description: Build, verify and extend AotVibe workloads, VibeLang 0.0.16 AOT pro
 
 # AotVibe
 
-Use Node 26.5, Bun 1.4.4 and a C compiler on Linux. Install with `bun install --frozen-lockfile`. Run commands from the checkout with `node bin/aotvibe.mjs`.
+Use Node 26.15.1, Bun 1.4.5 and a C compiler on Linux. Install with `bun install --frozen-lockfile`. Run commands from the checkout with `node bin/aotvibe.mjs`.
 
 1. Run `check` for the service project and TypeScript twins. Use `build` for the AOT subset. Inspect the analysis and `dist/suite.ts` plus its worker entry. Verify that the numeric shard appears as a multi-core kernel.
 2. Keep the transport contract in `src/engine.vibe`. Declare schema parameters, explicit Effect or Stream return types and schema errors. Export the service and default implementation layer. Import the worker handle with one default binding.

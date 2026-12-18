@@ -2,11 +2,11 @@
 
 [![CI](https://github.com/roninjin10/aotvibe/actions/workflows/ci.yml/badge.svg)](https://github.com/roninjin10/aotvibe/actions/workflows/ci.yml)
 
-How much does a typed failure cost inside a hot loop? Can a service move between the main thread, a worker pool and an HTTP server without changing the caller? AotVibe tests both questions with the published **VibeLang 0.0.16** compiler and **Effect 4.1.6**.
+How much does a typed failure cost inside a hot loop? Can a service move between the main thread, a worker pool and an HTTP server without changing the caller? AotVibe tests both questions with the published **VibeLang 0.0.16** compiler and **Effect 4.2.1**.
 
 ## Run it
 
-Use Linux, Node 26.5, Bun 1.4.4 and clang or gcc. The native target is experimental.
+Use Linux, Node 26.15.1, Bun 1.4.5 and clang or gcc. The native target is experimental.
 
 ```sh
 bun install --frozen-lockfile
