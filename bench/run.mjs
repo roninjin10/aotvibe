@@ -12,7 +12,9 @@ const commands = {
 }
 const counts = {"ok":500000,"missing":100000,"denied":100000,"invalid":100000,"policy":30000,"scope":150000,"disk":6}
 const names = Object.keys(commands)
-const execute = ([cmd,...args]) => execFileSync(cmd,args,{encoding:"utf8",timeout:120000}).trim()
+const execute = ([cmd,...args],timeout=120000) => execFileSync(cmd,args,{encoding:"utf8",timeout}).trim()
+// Each host runs one warmup and every timed round in a single child.
+export const workerTimeout = runs => Math.min(2147483647,120000 + runs*20000)
 const median = xs => [...xs].sort((a,b)=>a-b)[Math.floor(xs.length/2)]
 const ratio = (a,b) => (a/b).toFixed(2)+"×"
 
@@ -47,7 +49,7 @@ export function benchmark(runs, save) {
   const workers = {}
   let checksum
   for (const host of ["node","bun"]) {
-    workers[host] = JSON.parse(execute([host,"bench/workers.mjs",String(runs)]))
+    workers[host] = JSON.parse(execute([host,"bench/workers.mjs",String(runs)],workerTimeout(runs)))
     for (const row of workers[host]) {
       checksum ??= row.checksum
       assert.equal(row.checksum, checksum)

@@ -24,11 +24,15 @@ Native preview uses checked integer arithmetic for these workloads. All products
 
 `schema service` generates a service key and an RPC group. The default layer exports the implementation. A normal import obtains that layer, while the worker attribute creates a handle. The pool uses the Node-compatible RPC host on Node and Bun. `src/rpc.vibe` wires the same service into NDJSON over HTTP with `Experimental.Rpc.serve` and `Experimental.Rpc.client`. The integration test binds an ephemeral loopback port. The listener is a test adapter without authentication, TLS or exposure to other machines.
 
+`InvalidJob` carries both the seed and step count. Update the worker or HTTP server and its client together because the earlier error schema omitted the seed. The compute CLI also reports the one-based job number.
+
 `inspectEngine` runs the success case, recovers InvalidJob and collects progress. The worker benchmark keeps one ManagedRuntime per size, warms it, checks the thread identities, times the full ordered batch and disposes the runtime. It checks every result against local execution and the aggregate across hosts. The service kernel advances a deterministic sequence. Its milliseconds measure RPC plus compute, independently of the AOT disk simulation.
 
 ## Measurement protocol
 
-Run `node bin/aotvibe.mjs bench 5` to rebuild and replace both evidence files. Each round rotates the starting runner. Each executable runs in a fresh process. Timers surround the hot loops and exclude process startup, build time, warmup and console output. Each case warms for 1,000 iterations except disk, which warms for two batches. Scope warmup contributes to the initial release hash. Each line carries the case, iteration count, elapsed milliseconds, final sample and sum. The harness checks all five columns, compares the final sample and sum across every runner and round, and converts elapsed milliseconds to ns/op before taking medians.
+Run `node bin/aotvibe.mjs bench 5` to rebuild and replace both evidence files. Copy the measured versions and both tables from the new report to the README. Run `node test/evidence.mjs` to check that the numbers agree.
+
+Each host runs all timed worker rounds in a single child process with a two-minute base timeout plus 20 seconds per round, capped at 2,147,483,647 ms. Each round rotates the starting runner. Each executable runs in a fresh process. Timers surround the hot loops and exclude process startup, build time, warmup and console output. Each case warms for 1,000 iterations except disk, which warms for two batches. Scope warmup contributes to the initial release hash. Each line carries the case, iteration count, elapsed milliseconds, final sample and sum. The harness checks all five columns, compares the final sample and sum across every runner and round, and converts elapsed milliseconds to ns/op before taking medians.
 
 | Case | One operation |
 |---|---|

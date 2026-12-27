@@ -17,6 +17,7 @@ async function verify(layer) {
       const rejected = yield* Effect.result(engine.compute({ seed, steps: 1 }))
       assert.equal(rejected._tag, "Failure")
       assert.equal(rejected.failure._tag, "InvalidJob")
+      assert.equal(rejected.failure.seed, seed)
       assert.equal(rejected.failure.steps, 1)
     }
     assert.equal(yield* engine.compute({ seed: 1, steps: 1 }), 48271)

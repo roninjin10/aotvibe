@@ -38,6 +38,7 @@ switch (command) {
     build()
     run("node", "test/diagnostics.mjs")
     for (const host of ["node","bun"]) run(host, "test/transports.mjs")
+    run("node", "test/evidence.mjs")
     benchmark(1, false)
     break
   case "bench": {

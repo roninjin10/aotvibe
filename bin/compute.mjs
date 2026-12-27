@@ -13,7 +13,11 @@ export async function compute(input, target) {
   if (!layer) throw Error("Expected local, 1, 2, 4 or an HTTP RPC URL")
   const program = Effect.gen(function* () {
     const engine = yield* ComputeEngine
-    return yield* Effect.forEach(jobs, job => engine.compute(job), { concurrency: 16 })
+    return yield* Effect.forEach(jobs, (job, index) => engine.compute(job).pipe(
+      Effect.mapError(error => error._tag === "InvalidJob"
+        ? new Error("InvalidJob at job " + (index + 1) + " (seed=" + job.seed + ", steps=" + job.steps + ")")
+        : error)
+    ), { concurrency: 16 })
   })
   console.log(JSON.stringify(await Effect.runPromise(Effect.provide(program, layer))))
 }

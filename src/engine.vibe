@@ -1,7 +1,7 @@
 import { threadId } from "./thread.js"
 
 export schema Job { seed: number; steps: number }
-export schema error InvalidJob { steps: number }
+export schema error InvalidJob { seed: number; steps: number }
 export schema service ComputeEngine {
   thread(): number!!
   compute(job: Job): number!InvalidJob
@@ -19,7 +19,7 @@ function advance(seed: number, count: number): number {
 effect function validate(job: Job) {
   if (!Number.isSafeInteger(job.steps) || job.steps < 1 || job.steps > 100000000 ||
       !Number.isSafeInteger(job.seed) || job.seed < 1 || job.seed >= 2147483647) {
-    throw new InvalidJob({ steps: job.steps })
+    throw new InvalidJob({ seed: job.seed, steps: job.steps })
   }
 }
 
