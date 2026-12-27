@@ -3,13 +3,25 @@ import { createServer } from "node:http"
 import { once } from "node:events"
 import { Effect } from "effect"
 import { HttpRouter } from "effect/http"
-import local from "../dist/engine.js"
+import local, { ComputeEngine } from "../dist/engine.js"
 import { pool, inspectEngine } from "../dist/pool.js"
 import { server, remote } from "../dist/rpc.js"
 
 async function verify(layer) {
   const result = await Effect.runPromise(Effect.provide(inspectEngine(), layer))
   assert.deepEqual(result, { value: 1596680831, rejected: -1, progress: [0, 10] })
+  // One step at each valid endpoint gives independently checkable values.
+  await Effect.runPromise(Effect.provide(Effect.gen(function* () {
+    const engine = yield* ComputeEngine
+    for (const seed of [0, 2147483647]) {
+      const rejected = yield* Effect.result(engine.compute({ seed, steps: 1 }))
+      assert.equal(rejected._tag, "Failure")
+      assert.equal(rejected.failure._tag, "InvalidJob")
+      assert.equal(rejected.failure.steps, 1)
+    }
+    assert.equal(yield* engine.compute({ seed: 1, steps: 1 }), 48271)
+    assert.equal(yield* engine.compute({ seed: 2147483646, steps: 1 }), 2147435376)
+  }), layer))
   console.log(result)
 }
 
