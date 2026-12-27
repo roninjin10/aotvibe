@@ -67,3 +67,5 @@ try {
   listener.close()
   await web.dispose()
 }
+
+await import("./generated.mjs")
