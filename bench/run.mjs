@@ -19,6 +19,24 @@ export const workerTimeout = runs => Math.min(2147483647,120000 + runs*20000)
 const median = xs => [...xs].sort((a,b)=>a-b)[Math.floor(xs.length/2)]
 const ratio = (a,b) => (a/b).toFixed(2)+"×"
 
+function validateWorkers({workers, runs}) {
+  assert.ok(Number.isSafeInteger(runs) && runs > 0, "worker run count")
+  assert.deepEqual(Object.keys(workers).sort(), ["bun", "node"], "worker hosts")
+  let checksum
+  for (const [host, rows] of Object.entries(workers)) {
+    assert.deepEqual(rows.map(row => row.size), [0, 1, 2, 4], host+" pool sizes")
+    for (const {size, threads, ms, checksum: sum} of rows) {
+      const label = host+" pool "+size
+      assert.ok(threads.length === (size || 1) && new Set(threads).size === threads.length &&
+        threads.every(id => Number.isSafeInteger(id) && (size ? id > 0 : id === 0)), label+" threads")
+      assert.ok(ms.length === runs && ms.every(t => Number.isFinite(t) && t > 0), label+" samples")
+      assert.ok(Number.isSafeInteger(sum), label+" checksum")
+      checksum ??= sum
+      assert.equal(sum, checksum, label+" checksum")
+    }
+  }
+}
+
 export function benchmark(runs, save) {
   const cases = {}
   for (let round = 0; round < runs; round++) {
@@ -48,12 +66,12 @@ export function benchmark(runs, save) {
     }
   }
   const workers = {}
-  let checksum
   for (const host of ["node","bun"]) {
     workers[host] = JSON.parse(execute([host,"bench/workers.mjs",String(runs)],workerTimeout(runs)))
+  }
+  validateWorkers({workers, runs})
+  for (const host of ["node","bun"]) {
     for (const row of workers[host]) {
-      checksum ??= row.checksum
-      assert.equal(row.checksum, checksum)
       row.median = median(row.ms)
       row.speedup = workers[host][0].median/row.median
     }
@@ -81,6 +99,7 @@ function caseTable(d) {
 }
 
 function workerTable(d) {
+  validateWorkers(d)
   const lines = ["| Host | Workers | Median ms | Jobs/s | vs local |","|---|---:|---:|---:|---:|"]
   for (const [host,rows] of Object.entries(d.workers)) for (const row of rows)
     lines.push("| "+[host,row.size||"local",row.median.toFixed(2),(16000/row.median).toFixed(1),ratio(rows[0].median,row.median)].join(" | ")+" |")
