@@ -84,3 +84,14 @@ On this workload a single worker was slightly slower than local execution on bot
 ## Extend it
 
 Read [SKILL.md](SKILL.md) before adding a workload. CI rebuilds both targets, checks nine [negative fixtures](test/fixtures), exercises the layers and compares all runners. CI gates correctness. Timing depends on the machine.
+
+## Tested examples
+
+<!-- smithers:examples -->
+- Running `aotvibe prompt` prints the agent guide from SKILL.md. [Test](test/docs.test.mjs#L9)
+- The report command reproduces the saved benchmark table from the recorded measurements. [Test](test/docs.test.mjs#L13)
+- The benchmark rejects even round counts before starting a build. [Test](test/docs.test.mjs#L21)
+<!-- tests c5e22bd25969031a3c86f32d40d731343cb010ef184ef70c841492f8dbbf7228 -->
+<!-- /smithers:examples -->
+
+[Refresh these examples](https://github.com/smithersai/action/blob/40d0826e9f0fab38e189aa64ab8fa6a25af23303/docs/README.md) after changing the tests.

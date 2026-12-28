@@ -61,3 +61,12 @@ Plain TS uses direct status returns and try/finally. Stock Effect uses untraced 
 | AOT005 | Native preview cannot lower the Math call |
 
 See the upstream [AOT reference](https://github.com/smithersai/vibelang/blob/172b208b0059a40d6d835b7b07836ca09d02c567/docs/user/src/vibelang-features/aot.md), [differential benchmarks](https://github.com/smithersai/vibelang/tree/172b208b0059a40d6d835b7b07836ca09d02c567/experiments/bench/aot) and [VIP-57 guide](https://github.com/smithersai/vibelang/blob/172b208b0059a40d6d835b7b07836ca09d02c567/docs/user/src/vibelang-features/126-schema-services-and-workers.md). The executable tests here determine which forms work in the published release.
+
+## Tested examples
+
+<!-- smithers:examples -->
+- Running `aotvibe prompt` prints the agent guide from SKILL.md. [Test](../test/docs.test.mjs#L9)
+- The report command reproduces the saved benchmark table from the recorded measurements. [Test](../test/docs.test.mjs#L13)
+- The benchmark rejects even round counts before starting a build. [Test](../test/docs.test.mjs#L21)
+<!-- tests c5e22bd25969031a3c86f32d40d731343cb010ef184ef70c841492f8dbbf7228 -->
+<!-- /smithers:examples -->
