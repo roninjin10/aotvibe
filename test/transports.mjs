@@ -1,6 +1,5 @@
 import { strict as assert } from "node:assert"
-import { createServer } from "node:http"
-import { once } from "node:events"
+import { withLoopback } from "./loopback.mjs"
 import { Effect } from "effect"
 import { HttpRouter } from "effect/http"
 import local, { ComputeEngine } from "../dist/engine.js"
@@ -29,43 +28,44 @@ async function verify(layer) {
 await verify(local)
 await verify(pool(2))
 const web = HttpRouter.toWebHandler(server)
-let calls = 0
+const paths = []
 let unavailable = false
-const listener = createServer(async (req, res) => {
-  calls++
-  const chunks = []
-  for await (const chunk of req) chunks.push(chunk)
-  if (unavailable) {
-    res.writeHead(503)
-    res.end()
-    return
-  }
-  const response = await web.handler(new Request(url, {
-    method: req.method, headers: req.headers, body: Buffer.concat(chunks)
-  }))
-  res.writeHead(response.status, Object.fromEntries(response.headers))
-  for await (const chunk of response.body) res.write(chunk)
-  res.end()
-})
-listener.listen(0, "127.0.0.1")
-await once(listener, "listening")
-const url = "http://127.0.0.1:" + listener.address().port + "/rpc"
-try {
-  await verify(remote(url))
-  assert.ok(calls > 0)
+await withLoopback({
+  handler(request) {
+    paths.push(new URL(request.url).pathname)
+    return unavailable ? new Response(null, { status: 503 }) : web.handler(request)
+  },
+  dispose: () => web.dispose()
+}, async origin => {
+  await verify(remote(origin + "/rpc"))
+  assert.ok(paths.length > 0)
+  // The Effect HTTP client appends a trailing slash to its endpoint.
+  assert.ok(paths.every(path => path === "/rpc/"))
   const job = Effect.gen(function* () {
     const engine = yield* ComputeEngine
     return yield* engine.compute({ seed: 1, steps: 1 })
   })
-  const before = calls
+  async function expectFailure(path) {
+    const before = paths.length
+    const signal = AbortSignal.timeout(10000)
+    await assert.rejects(Effect.runPromise(Effect.provide(job, remote(origin + path)), { signal }))
+    assert.ok(paths.length > before)
+    assert.equal(paths.at(-1), path + "/")
+    assert.equal(signal.aborted, false, "the HTTP failure must reach the caller before timeout")
+  }
+  await expectFailure("/wrong")
   unavailable = true
-  const signal = AbortSignal.timeout(10000)
-  await assert.rejects(Effect.runPromise(Effect.provide(job, remote(url)), { signal }))
-  assert.ok(calls > before)
-  assert.equal(signal.aborted, false, "the HTTP failure must reach the caller before timeout")
-} finally {
-  listener.close()
-  await web.dispose()
-}
+  await expectFailure("/rpc")
+})
+
+const cause = new Error("loopback handler failed")
+let disposed = false
+const signal = AbortSignal.timeout(5000)
+await assert.rejects(withLoopback({
+  async handler() { throw cause },
+  async dispose() { disposed = true }
+}, origin => fetch(origin + "/rpc", { method: "POST", signal })), error => error === cause)
+assert.ok(disposed)
+assert.equal(signal.aborted, false)
 
 await import("./generated.mjs")

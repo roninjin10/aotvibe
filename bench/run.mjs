@@ -2,6 +2,7 @@ import assert from "node:assert/strict"
 import { execFileSync } from "node:child_process"
 import { mkdirSync, writeFileSync, readFileSync } from "node:fs"
 import { cpus, availableParallelism } from "node:os"
+import { join } from "node:path"
 
 const commands = {
   plain: ["bun","run","bench/plain.ts"],
@@ -63,31 +64,58 @@ export function benchmark(runs, save) {
     versions:JSON.parse(readFileSync("package.json","utf8")).dependencies,
     cases,workers
   }
-  const md = report(data)
-  console.log(md)
-  if (save) {
-    mkdirSync("docs/evidence",{recursive:true})
-    writeFileSync("docs/evidence/benchmarks.json",JSON.stringify(data,null,2)+"\n")
-    writeFileSync("docs/evidence/benchmarks.md",md)
-  }
+  console.log(report(data))
+  if (save) saveEvidence(data)
 }
 
-export function report(d) {
+function caseTable(d) {
   const lines = [
-    "# Benchmark results","",
-    d.time+" · "+d.cpu+" · "+d.cores+" available CPUs · Node "+d.node+" · Bun "+d.bun+" · "+d.cc,
-    "", "VibeLang "+d.versions.vibelang+" and Effect "+d.versions.effect+". Medians of "+d.runs+" runs in ns/op. Ratios divide Effect JIT by the target time. Lower times are better.",
-    "", "| Case | Plain TS | Effect JIT | Effect binary | AOT Bun | Native preview | Bun vs JIT | Native vs JIT | Checksum |",
+    "| Case | Plain TS | Effect JIT | Effect binary | AOT Bun | Native preview | Bun vs JIT | Native vs JIT | Checksum |",
     "|---|---:|---:|---:|---:|---:|---:|---:|---:|"
   ]
   for (const [key,item] of Object.entries(d.cases)) {
     const m = item.median
     lines.push("| "+[key,...names.map(n=>m[n].toFixed(2)),ratio(m.jit,m.bun),ratio(m.jit,m.native),item.sum].join(" | ")+" |")
   }
-  lines.push("","## VIP-57 worker pools","","Each batch advances 16 deterministic random sequences by two million steps each. Includes dispatch and collection. One untimed batch per layer precedes timing.",
-    "", "| Host | Workers | Median ms | Jobs/s | vs local |","|---|---:|---:|---:|---:|")
+  return lines.join("\n")
+}
+
+function workerTable(d) {
+  const lines = ["| Host | Workers | Median ms | Jobs/s | vs local |","|---|---:|---:|---:|---:|"]
   for (const [host,rows] of Object.entries(d.workers)) for (const row of rows)
     lines.push("| "+[host,row.size||"local",row.median.toFixed(2),(16000/row.median).toFixed(1),ratio(rows[0].median,row.median)].join(" | ")+" |")
-  lines.push("","See [raw samples and ratios](benchmarks.json) and [methodology](../language.md).","")
   return lines.join("\n")
+}
+
+export function report(d) {
+  return [
+    "# Benchmark results","",
+    d.time+" · "+d.cpu+" · "+d.cores+" available CPUs · Node "+d.node+" · Bun "+d.bun+" · "+d.cc,
+    "", "VibeLang "+d.versions.vibelang+" and Effect "+d.versions.effect+". Medians of "+d.runs+" runs in ns/op. Ratios divide Effect JIT by the target time. Lower times are better.",
+    "", caseTable(d), "", "## VIP-57 worker pools", "",
+    "Each batch advances 16 deterministic random sequences by two million steps each. Includes dispatch and collection. One untimed batch per layer precedes timing.",
+    "", workerTable(d), "", "See [raw samples and ratios](benchmarks.json) and [methodology](../language.md).", ""
+  ].join("\n")
+}
+
+function replaceSection(text, name, content) {
+  const start = "<!-- " + name + " -->"
+  const end = "<!-- /" + name + " -->"
+  const from = text.indexOf(start)
+  const to = text.indexOf(end)
+  assert.ok(from >= 0 && to > from, "Missing README section " + name)
+  return text.slice(0, from + start.length) + "\n" + content + "\n" + text.slice(to)
+}
+
+export function saveEvidence(data, root = ".") {
+  const path = join(root, "README.md")
+  const versions = "Effect "+data.versions.effect+", Node "+data.node.replace(/^v/,"")+" and Bun "+data.bun
+  const cases = "Measured with " + versions + ".\n\n" + caseTable(data)
+  const readme = replaceSection(readFileSync(path, "utf8"), "benchmark-cases", cases)
+  const updated = replaceSection(readme, "benchmark-workers", workerTable(data))
+  const directory = join(root, "docs/evidence")
+  mkdirSync(directory, {recursive:true})
+  writeFileSync(join(directory, "benchmarks.json"), JSON.stringify(data,null,2)+"\n")
+  writeFileSync(join(directory, "benchmarks.md"), report(data))
+  writeFileSync(path, updated)
 }

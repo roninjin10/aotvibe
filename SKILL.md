@@ -12,7 +12,7 @@ Use Node 26.15.1, Bun 1.4.5 and a C compiler on Linux. Install with `bun install
 3. Keep one caller in `src/pool.vibe`. Exercise local, pool and loopback with identical assertions in `test/transports.mjs`. Scope worker runtimes and close the HTTP listener on failure.
 4. Mirror each new workload in `bench/suite.vibe`, `bench/effect.ts` and `bench/plain.ts`. Match inputs, warmups, iterations, release order and observable results. Add its count to `bench/run.mjs`. Keep functions that cross AOT workers numeric and self-contained.
 5. Run `test` before benchmarking. A mismatch blocks publication. For a compiler regression preserve a minimal fixture, the exact code and the target that rejected it.
-6. Run `bench 5` on an idle four-vCPU host and inspect `report`. Commit both evidence files together. Record host, versions, denominator, raw samples and limitations. Report slowdowns as well as wins. Never substitute an upstream result for a local measurement.
+6. Run `bench 5` on an idle four-vCPU host and inspect `report`. The benchmark refreshes both files under `docs/evidence/` and the README tables. Review the host description, run `node test/evidence.mjs` and commit both evidence files and `README.md` together. Record host, versions, denominator, raw samples and limitations. Report slowdowns as well as wins. Never substitute an upstream result for a local measurement.
 
 ## Tested examples
 

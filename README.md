@@ -16,7 +16,7 @@ node bin/aotvibe.mjs build
 ./dist/native                  # native preview
 node bin/aotvibe.mjs compute examples/demo.compute 2
 node bin/aotvibe.mjs test      # includes rebuild and one differential round
-node bin/aotvibe.mjs bench 5   # replace evidence with five measured rounds
+node bin/aotvibe.mjs bench 5   # refresh evidence and README tables with five measured rounds
 node bin/aotvibe.mjs report    # read checked-in results
 node bin/aotvibe.mjs prompt    # print SKILL.md
 ```
@@ -25,7 +25,10 @@ A [`.compute` file](examples/demo.compute) is a JSON array of jobs. Choose `loca
 
 ## Measured in Cloudflare
 
-Four-vCPU Cloudflare sandbox running Effect 4.2.1, Node 26.15.1 and Bun 1.4.5. Each AOT program and all three baselines must agree on every final sample and checksum. The table shows median ns/op. Each speedup divides stock Effect JIT time by the corresponding AOT time.
+The benchmark ran in a four-vCPU Cloudflare sandbox. Each AOT program and all three baselines must agree on every final sample and checksum. The table shows median ns/op. Each speedup divides stock Effect JIT time by the corresponding AOT time.
+
+<!-- benchmark-cases -->
+Measured with Effect 4.2.1, Node 26.15.1 and Bun 1.4.5.
 
 | Case | Plain TS | Effect JIT | Effect binary | AOT Bun | Native preview | Bun vs JIT | Native vs JIT | Checksum |
 |---|---:|---:|---:|---:|---:|---:|---:|---:|
@@ -36,6 +39,7 @@ Four-vCPU Cloudflare sandbox running Effect 4.2.1, Node 26.15.1 and Bun 1.4.5. E
 | policy | 219.11 | 32939.53 | 28686.93 | 433.86 | 187.67 | 75.92× | 175.51× | 2984659 |
 | scope | 23.34 | 6885.23 | 6213.29 | 168.80 | 2.92 | 40.79× | 2357.95× | 5068315144 |
 | disk | 102146400.50 | 102702978.83 | 103792697.17 | 27427481.67 | 4606151.33 | 3.74× | 22.30× | 9425861 |
+<!-- /benchmark-cases -->
 
 A request here is an in-memory policy decision. Each scope owns two logical handles. The disk case counts hits for two million random points per batch. Its AOT runs request four threads while synchronous Effect fibers share one JS thread. Treat the ratios as workload-specific. Plain TS, native preview and Bun can optimize constant responses differently.
 
@@ -68,6 +72,7 @@ The [tested caller](src/pool.vibe) also catches `InvalidJob` and collects a prog
 
 Each batch advances 16 deterministic random sequences by two million steps each. Includes dispatch and collection. One untimed batch per layer precedes timing.
 
+<!-- benchmark-workers -->
 | Host | Workers | Median ms | Jobs/s | vs local |
 |---|---:|---:|---:|---:|
 | node | local | 601.79 | 26.6 | 1.00× |
@@ -78,8 +83,9 @@ Each batch advances 16 deterministic random sequences by two million steps each.
 | bun | 1 | 811.92 | 19.7 | 0.97× |
 | bun | 2 | 407.13 | 39.3 | 1.93× |
 | bun | 4 | 214.68 | 74.5 | 3.67× |
+<!-- /benchmark-workers -->
 
-On this workload a single worker was slightly slower than local execution on both hosts. Four workers reached 3.76× local throughput on Node and 3.67× on Bun.
+Values below 1× mean dispatch and collection cost more than the time saved by running jobs in parallel.
 
 ## Extend it
 

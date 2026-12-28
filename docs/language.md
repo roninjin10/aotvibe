@@ -30,7 +30,7 @@ Native preview uses checked integer arithmetic for these workloads. All products
 
 ## Measurement protocol
 
-Run `node bin/aotvibe.mjs bench 5` to rebuild and replace both evidence files. Copy the measured versions and both tables from the new report to the README. Run `node test/evidence.mjs` to check that the numbers agree.
+Run `node bin/aotvibe.mjs bench 5` to rebuild, replace both evidence files and refresh the measured versions and tables in the README. Review the host description and interpretation after each run. Run `node test/evidence.mjs` to check that the numbers agree, then commit both files under `docs/evidence/` and `README.md` together.
 
 Each host runs all timed worker rounds in a single child process with a two-minute base timeout plus 20 seconds per round, capped at 2,147,483,647 ms. Each round rotates the starting runner. Each executable runs in a fresh process. Timers surround the hot loops and exclude process startup, build time, warmup and console output. Each case warms for 1,000 iterations except disk, which warms for two batches. Scope warmup contributes to the initial release hash. Each line carries the case, iteration count, elapsed milliseconds, final sample and sum. The harness checks all five columns, compares the final sample and sum across every runner and round, and converts elapsed milliseconds to ns/op before taking medians.
 
