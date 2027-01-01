@@ -4,6 +4,7 @@ import { readFileSync, mkdtempSync, rmSync, writeFileSync } from "node:fs"
 import { tmpdir } from "node:os"
 import { join } from "node:path"
 import { workerTimeout, report, saveEvidence } from "../bench/run.mjs"
+import "./workloads.mjs"
 
 const evidence = JSON.parse(readFileSync("docs/evidence/benchmarks.json","utf8"))
 const readme = readFileSync("README.md","utf8")
